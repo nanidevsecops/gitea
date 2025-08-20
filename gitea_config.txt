@@ -1,0 +1,707 @@
+To reset gitea password
+
+sudo -u git gitea admin user change-password --username admin --password NewSecurePassword
+
+Download package from brower: copy and paste
+
+
+sudo dnf install git wget tar -y
+
+sudo adduser \
+  --system \
+  --shell /bin/bash \
+  --comment 'Git Version Control' \
+  --create-home \
+  --home /home/git \
+  git
+
+
+wget -O gitea https://dl.gitea.io/gitea/1.21.4/gitea-1.21.4-linux-amd64
+chmod +x gitea
+sudo mv gitea /usr/local/bin/
+
+sudo mkdir -p /var/lib/gitea/{custom,data,log}
+sudo chown -R git:git /var/lib/gitea/
+sudo chmod -R 750 /var/lib/gitea/
+
+sudo mkdir -p /etc/gitea
+sudo chown root:git /etc/gitea
+sudo chmod 770 /etc/gitea
+
+
+vi /etc/systemd/system/gitea.service
+[Unit]
+Description=Gitea
+After=syslog.target
+After=network.target
+Requires=network.target
+
+[Service]
+RestartSec=2s
+Type=simple
+User=git
+Group=git
+WorkingDirectory=/var/lib/gitea/
+ExecStart=/usr/local/bin/gitea web --config /etc/gitea/app.ini
+Restart=always
+Environment=USER=git HOME=/home/git GITEA_WORK_DIR=/var/lib/gitea
+
+[Install]
+WantedBy=multi-user.target
+
+[root@aap ~]# cat gitea_postgres_install.sh
+#!/bin/bash
+
+# Exit on error
+set -e
+
+# Variables
+DB_NAME="gitea"
+DB_USER="gitea"
+DB_PASS="Redhat123@database"  # Replace with a secure password
+
+echo " Installing PostgreSQL server..."
+sudo dnf install -y postgresql-server postgresql-contrib
+
+echo " Initializing PostgreSQL database..."
+sudo postgresql-setup --initdb
+
+echo " Enabling and starting PostgreSQL service..."
+sudo systemctl enable --now postgresql
+
+echo " Configuring PostgreSQL user and database..."
+sudo -u postgres psql <<EOF
+CREATE USER $DB_USER WITH PASSWORD '$DB_PASS';
+CREATE DATABASE $DB_NAME OWNER $DB_USER ENCODING 'UTF8';
+GRANT ALL PRIVILEGES ON DATABASE $DB_NAME TO $DB_USER;
+EOF
+
+echo " Updating pg_hba.conf for local connections..."
+sudo sed -i "s/^host\s\+all\s\+all\s\+127.0.0.1\/32\s\+ident/host all all 127.0.0.1\/32 md5/" /var/lib/pgsql/data/pg_hba.conf
+sudo sed -i "s/^host\s\+all\s\+all\s\+::1\/128\s\+ident/host all all ::1\/128 md5/" /var/lib/pgsql/data/pg_hba.conf
+
+echo " Restarting PostgreSQL to apply changes..."
+sudo systemctl restart postgresql
+
+echo " PostgreSQL setup complete."
+
+[root@aap ~]#
+
+---
+
+vi /etc/gitea/app.ini
+[database]
+DB_TYPE  = postgres
+HOST     = 127.0.0.1:5432
+NAME     = gitea
+USER     = gitea
+PASSWD   = StrongPasswordHere
+SSL_MODE = disable
+
+
+sudo firewall-cmd --add-port=3000/tcp --permanent
+sudo firewall-cmd --reload
+
+
+
+-rwxrwxrwx 1 cherryniks cherryniks  113176632 Aug 19 04:02  gitea-1.24.5-linux-amd64
+cherryniks@CherryNiks:/mnt/c/Users/lenovo/Downloads$ sftp root@192.168.29.132
+root@192.168.29.132's password:
+Connected to 192.168.29.132.
+sftp> put gi
+gitea-1.24.5-linux-amd64   github-recovery-codes.txt
+sftp> put gitea-1.24.5-linux-amd64
+Uploading gitea-1.24.5-linux-amd64 to /root/gitea-1.24.5-linux-amd64
+gitea-1.24.5-linux-amd64                                                                                                            100%  108MB  42.1MB/s   00:02
+sftp> exit
+cherryniks@CherryNiks:/mnt/c/Users/lenovo/Downloads$ ssh root@192.168.29.132
+root@192.168.29.132's password:
+Activate the web console with: systemctl enable --now cockpit.socket
+
+Last failed login: Tue Aug 19 09:34:16 IST 2025 from fe80::4a55:5eff:fe1e:fa99%ens160 on ssh:notty
+There were 32 failed login attempts since the last successful login.
+Last login: Tue Aug 19 09:20:32 2025 from 192.168.29.229
+[root@aap ~]# ls -ltr
+total 110548
+-rw-------. 1 root root       968 Jul 10 10:20 anaconda-ks.cfg
+-rw-r--r--. 1 root root      5615 Jul 11 13:01 inventory
+-r--------. 1 root root      1674 Jul 16 20:44 aap_key.pem
+-rw-r--r--. 1 root root       381 Jul 16 20:44 aap_key.pub
+-rw-r--r--. 1 root root         0 Aug 19 09:29 gitea
+-rwxr-xr-x. 1 root root 113176632 Aug 19 09:34 gitea-1.24.5-linux-amd64
+[root@aap ~]# mv gitea-1.24.5-linux-amd64 gitea
+mv: overwrite 'gitea'? y
+[root@aap ~]# ls -ltr
+total 110548
+-rw-------. 1 root root       968 Jul 10 10:20 anaconda-ks.cfg
+-rw-r--r--. 1 root root      5615 Jul 11 13:01 inventory
+-r--------. 1 root root      1674 Jul 16 20:44 aap_key.pem
+-rw-r--r--. 1 root root       381 Jul 16 20:44 aap_key.pub
+-rwxr-xr-x. 1 root root 113176632 Aug 19 09:34 gitea
+[root@aap ~]# mv gitea /usr/local/bin/
+[root@aap ~]# exit
+logout
+Connection to 192.168.29.132 closed.
+cherryniks@CherryNiks:/mnt/c/Users/lenovo/Downloads$ ssh root@192.168.29.132
+root@192.168.29.132's password:
+Activate the web console with: systemctl enable --now cockpit.socket
+
+Last failed login: Tue Aug 19 09:35:31 IST 2025 from fe80::4a55:5eff:fe1e:fa99%ens160 on ssh:notty
+There were 2 failed login attempts since the last successful login.
+Last login: Tue Aug 19 09:34:17 2025 from 192.168.29.229
+[root@aap ~]# git
+git                 gitea               git-receive-pack    git-shell           git-upload-archive  git-upload-pack
+[root@aap ~]# git
+git                 gitea               git-receive-pack    git-shell           git-upload-archive  git-upload-pack
+[root@aap ~]# gitea -v
+Gitea version 1.24.5 built with GNU Make 4.3, go1.24.6 : bindata, sqlite, sqlite_unlock_notify
+[root@aap ~]#
+[root@aap ~]# df -h
+Filesystem             Size  Used Avail Use% Mounted on
+devtmpfs               4.0M     0  4.0M   0% /dev
+tmpfs                  3.0G   84K  3.0G   1% /dev/shm
+tmpfs                  1.2G   20M  1.2G   2% /run
+/dev/mapper/rhel-root   35G   15G   20G  43% /
+/dev/nvme0n1p2         960M  296M  665M  31% /boot
+/dev/nvme0n1p1         599M  7.1M  592M   2% /boot/efi
+tmpfs                  615M  108K  614M   1% /run/user/1000
+/dev/sr0               991M  991M     0 100% /run/media/cherryniks/RHEL-9-4-0-BaseOS-x86_64
+tmpfs                  615M   36K  615M   1% /run/user/0
+[root@aap ~]# sudo mkdir -p /var/lib/gitea/{custom,data,log}
+git:git /var/lib/gitea/
+sudo chmod -R 750 /var/lib/gitea/
+
+sudo mkdir -p /etc/gitea
+sudo chown root:git /etc/gitea
+sudo chmod 770 /etc/gitea
+[root@aap ~]# sudo chown -R git:git /var/lib/gitea/
+[root@aap ~]# sudo chmod -R 750 /var/lib/gitea/
+[root@aap ~]#
+[root@aap ~]# sudo mkdir -p /etc/gitea
+[root@aap ~]# sudo chown root:git /etc/gitea
+[root@aap ~]# sudo chmod 770 /etc/gitea
+[root@aap ~]# vi /etc/systemd/system/gitea.service
+[root@aap ~]# sudo systemctl daemon-reload
+[root@aap ~]# sudo systemctl enable --now gitea
+Created symlink /etc/systemd/system/multi-user.target.wants/gitea.service → /etc/systemd/system/gitea.service.
+[root@aap ~]# ifconfig
+ens160: flags=4163<UP,BROADCAST,RUNNING,MULTICAST>  mtu 1500
+        inet 192.168.29.132  netmask 255.255.255.0  broadcast 192.168.29.255
+        inet6 2405:201:c001:520a:20c:29ff:fe90:c27d  prefixlen 64  scopeid 0x0<global>
+        inet6 fe80::20c:29ff:fe90:c27d  prefixlen 64  scopeid 0x20<link>
+        ether 00:0c:29:90:c2:7d  txqueuelen 1000  (Ethernet)
+        RX packets 293185  bytes 438079173 (417.7 MiB)
+        RX errors 0  dropped 0  overruns 0  frame 0
+        TX packets 34297  bytes 2947335 (2.8 MiB)
+        TX errors 0  dropped 0 overruns 0  carrier 0  collisions 0
+
+lo: flags=73<UP,LOOPBACK,RUNNING>  mtu 65536
+        inet 127.0.0.1  netmask 255.0.0.0
+        inet6 ::1  prefixlen 128  scopeid 0x10<host>
+        loop  txqueuelen 1000  (Local Loopback)
+        RX packets 24  bytes 2502 (2.4 KiB)
+        RX errors 0  dropped 0  overruns 0  frame 0
+        TX packets 24  bytes 2502 (2.4 KiB)
+        TX errors 0  dropped 0 overruns 0  carrier 0  collisions 0
+
+[root@aap ~]# ss -lntp
+State           Recv-Q          Send-Q                    Local Address:Port                     Peer Address:Port          Process
+LISTEN          0               4096                          127.0.0.1:631                           0.0.0.0:*              users:(("cupsd",pid=1068,fd=7))
+LISTEN          0               128                             0.0.0.0:22                            0.0.0.0:*              users:(("sshd",pid=1073,fd=3))
+LISTEN          0               4096                              [::1]:631                              [::]:*              users:(("cupsd",pid=1068,fd=6))
+LISTEN          0               128                                [::]:22                               [::]:*              users:(("sshd",pid=1073,fd=4))
+[root@aap ~]#
+[root@aap ~]# sudo systemctl status gitea
+● gitea.service - Gitea
+     Loaded: loaded (/etc/systemd/system/gitea.service; enabled; preset: disabled)
+     Active: activating (auto-restart) (Result: exit-code) since Tue 2025-08-19 09:40:00 IST; 690ms ago
+    Process: 33329 ExecStart=/usr/local/bin/gitea web --config /etc/gitea/app.ini (code=exited, status=203/EXEC)
+   Main PID: 33329 (code=exited, status=203/EXEC)
+        CPU: 2ms
+
+Aug 19 09:40:00 aap.cherryniks.net systemd[1]: gitea.service: Main process exited, code=exited, status=203/EXEC
+Aug 19 09:40:00 aap.cherryniks.net systemd[1]: gitea.service: Failed with result 'exit-code'.
+[root@aap ~]# journalctl -u gitea.service -xe
+░░ Subject: A start job for unit gitea.service has finished successfully
+░░ Defined-By: systemd
+░░ Support: https://access.redhat.com/support
+░░
+░░ A start job for unit gitea.service has finished successfully.
+░░
+░░ The job identifier is 16421.
+Aug 19 09:40:59 aap.cherryniks.net systemd[33403]: gitea.service: Failed to locate executable /usr/local/bin/gitea: Permission denied
+░░ Subject: Process /usr/local/bin/gitea could not be executed
+░░ Defined-By: systemd
+░░ Support: https://access.redhat.com/support
+░░
+░░ The process /usr/local/bin/gitea could not be executed and failed.
+░░
+░░ The error number returned by this process is ERRNO.
+Aug 19 09:40:59 aap.cherryniks.net systemd[33403]: gitea.service: Failed at step EXEC spawning /usr/local/bin/gitea: Permission denied
+░░ Subject: Process /usr/local/bin/gitea could not be executed
+░░ Defined-By: systemd
+░░ Support: https://access.redhat.com/support
+░░
+░░ The process /usr/local/bin/gitea could not be executed and failed.
+░░
+░░ The error number returned by this process is ERRNO.
+Aug 19 09:40:59 aap.cherryniks.net systemd[1]: gitea.service: Main process exited, code=exited, status=203/EXEC
+░░ Subject: Unit process exited
+░░ Defined-By: systemd
+░░ Support: https://access.redhat.com/support
+░░
+░░ An ExecStart= process belonging to unit gitea.service has exited.
+░░
+░░ The process' exit code is 'exited' and its exit status is 203.
+Aug 19 09:40:59 aap.cherryniks.net systemd[1]: gitea.service: Failed with result 'exit-code'.
+░░ Subject: Unit failed
+░░ Defined-By: systemd
+░░ Support: https://access.redhat.com/support
+░░
+░░ The unit gitea.service has entered the 'failed' state with result 'exit-code'.
+[root@aap ~]# ls -ld /usr/local/bin/gitea
+-rwxr-xr-x. 1 root root 113176632 Aug 19 09:34 /usr/local/bin/gitea
+[root@aap ~]# uname -m
+x86_64
+[root@aap ~]# getenforce
+Enforcing
+[root@aap ~]# sudo setenforce 0
+[root@aap ~]# sudo systemctl restart gitea
+[root@aap ~]# sudo systemctl status gitea
+● gitea.service - Gitea
+     Loaded: loaded (/etc/systemd/system/gitea.service; enabled; preset: disabled)
+     Active: active (running) since Tue 2025-08-19 09:42:19 IST; 4s ago
+   Main PID: 33532 (gitea)
+      Tasks: 8 (limit: 38903)
+     Memory: 83.7M
+        CPU: 961ms
+     CGroup: /system.slice/gitea.service
+             └─33532 /usr/local/bin/gitea web --config /etc/gitea/app.ini
+
+Aug 19 09:42:19 aap.cherryniks.net gitea[33532]: 2025/08/19 09:42:19 cmd/web.go:114:showWebStartupMessage() [I] Gitea version: 1.24.5 built with GNU Make 4.3, go1.24>
+Aug 19 09:42:19 aap.cherryniks.net gitea[33532]: 2025/08/19 09:42:19 cmd/web.go:115:showWebStartupMessage() [I] * RunMode: prod
+Aug 19 09:42:19 aap.cherryniks.net gitea[33532]: 2025/08/19 09:42:19 cmd/web.go:116:showWebStartupMessage() [I] * AppPath: /usr/local/bin/gitea
+Aug 19 09:42:19 aap.cherryniks.net gitea[33532]: 2025/08/19 09:42:19 cmd/web.go:117:showWebStartupMessage() [I] * WorkPath: /var/lib/gitea
+Aug 19 09:42:19 aap.cherryniks.net gitea[33532]: 2025/08/19 09:42:19 cmd/web.go:118:showWebStartupMessage() [I] * CustomPath: /var/lib/gitea/custom
+Aug 19 09:42:19 aap.cherryniks.net gitea[33532]: 2025/08/19 09:42:19 cmd/web.go:119:showWebStartupMessage() [I] * ConfigFile: /etc/gitea/app.ini
+Aug 19 09:42:19 aap.cherryniks.net gitea[33532]: 2025/08/19 09:42:19 cmd/web.go:120:showWebStartupMessage() [I] Prepare to run install page
+Aug 19 09:42:19 aap.cherryniks.net gitea[33532]: 2025/08/19 09:42:19 cmd/web.go:323:listen() [I] Listen: http://0.0.0.0:3000
+Aug 19 09:42:19 aap.cherryniks.net gitea[33532]: 2025/08/19 09:42:19 cmd/web.go:327:listen() [I] AppURL(ROOT_URL): http://localhost:3000/
+Aug 19 09:42:19 aap.cherryniks.net gitea[33532]: 2025/08/19 09:42:19 modules/graceful/server.go:50:NewServer() [I] Starting new Web server: tcp:0.0.0.0:3000 on PID: >
+[root@aap ~]# journalctl -u gitea.service -xe
+░░ Defined-By: systemd
+░░ Support: https://access.redhat.com/support
+░░
+░░ The unit gitea.service has entered the 'failed' state with result 'exit-code'.
+Aug 19 09:42:19 aap.cherryniks.net systemd[1]: Stopped Gitea.
+░░ Subject: A stop job for unit gitea.service has finished
+░░ Defined-By: systemd
+░░ Support: https://access.redhat.com/support
+░░
+░░ A stop job for unit gitea.service has finished.
+░░
+░░ The job identifier is 20306 and the job result is done.
+Aug 19 09:42:19 aap.cherryniks.net systemd[1]: gitea.service: Consumed 3.138s CPU time.
+░░ Subject: Resources consumed by unit runtime
+░░ Defined-By: systemd
+░░ Support: https://access.redhat.com/support
+░░
+░░ The unit gitea.service completed and consumed the indicated resources.
+Aug 19 09:42:19 aap.cherryniks.net systemd[1]: Started Gitea.
+░░ Subject: A start job for unit gitea.service has finished successfully
+░░ Defined-By: systemd
+░░ Support: https://access.redhat.com/support
+░░
+░░ A start job for unit gitea.service has finished successfully.
+░░
+░░ The job identifier is 20306.
+Aug 19 09:42:19 aap.cherryniks.net gitea[33532]: 2025/08/19 09:42:19 cmd/web.go:261:runWeb() [I] Starting Gitea on PID: 33532
+Aug 19 09:42:19 aap.cherryniks.net gitea[33532]: 2025/08/19 09:42:19 cmd/web.go:114:showWebStartupMessage() [I] Gitea version: 1.24.5 built with GNU Make 4.3, go1.24>
+Aug 19 09:42:19 aap.cherryniks.net gitea[33532]: 2025/08/19 09:42:19 cmd/web.go:115:showWebStartupMessage() [I] * RunMode: prod
+Aug 19 09:42:19 aap.cherryniks.net gitea[33532]: 2025/08/19 09:42:19 cmd/web.go:116:showWebStartupMessage() [I] * AppPath: /usr/local/bin/gitea
+Aug 19 09:42:19 aap.cherryniks.net gitea[33532]: 2025/08/19 09:42:19 cmd/web.go:117:showWebStartupMessage() [I] * WorkPath: /var/lib/gitea
+Aug 19 09:42:19 aap.cherryniks.net gitea[33532]: 2025/08/19 09:42:19 cmd/web.go:118:showWebStartupMessage() [I] * CustomPath: /var/lib/gitea/custom
+Aug 19 09:42:19 aap.cherryniks.net gitea[33532]: 2025/08/19 09:42:19 cmd/web.go:119:showWebStartupMessage() [I] * ConfigFile: /etc/gitea/app.ini
+Aug 19 09:42:19 aap.cherryniks.net gitea[33532]: 2025/08/19 09:42:19 cmd/web.go:120:showWebStartupMessage() [I] Prepare to run install page
+Aug 19 09:42:19 aap.cherryniks.net gitea[33532]: 2025/08/19 09:42:19 cmd/web.go:323:listen() [I] Listen: http://0.0.0.0:3000
+Aug 19 09:42:19 aap.cherryniks.net gitea[33532]: 2025/08/19 09:42:19 cmd/web.go:327:listen() [I] AppURL(ROOT_URL): http://localhost:3000/
+Aug 19 09:42:19 aap.cherryniks.net gitea[33532]: 2025/08/19 09:42:19 modules/graceful/server.go:50:NewServer() [I] Starting new Web server: tcp:0.0.0.0:3000 on PID: >
+[root@aap ~]# ss -lntp
+State           Recv-Q          Send-Q                   Local Address:Port                     Peer Address:Port          Process
+LISTEN          0               4096                         127.0.0.1:631                           0.0.0.0:*              users:(("cupsd",pid=1068,fd=7))
+LISTEN          0               128                            0.0.0.0:22                            0.0.0.0:*              users:(("sshd",pid=1073,fd=3))
+LISTEN          0               4096                                 *:3000                                *:*              users:(("gitea",pid=33532,fd=3))
+LISTEN          0               4096                             [::1]:631                              [::]:*              users:(("cupsd",pid=1068,fd=6))
+LISTEN          0               128                               [::]:22                               [::]:*              users:(("sshd",pid=1073,fd=4))
+[root@aap ~]# firewall-cmd --list-ports
+5432/tcp 8080/tcp 8081/tcp 8082/tcp 8443/tcp 8444/tcp 8445/tcp
+[root@aap ~]#
+(failed reverse-i-search)`firewall-cmd': wget https://access.cdn.redhat.com/content/origin/^Cles/sha256/ac/ac1ada3ed74a50eba7046f6786a20464d49fcbb85252e957ff977ef267d
+2f9ee/ansible-automation-platform-setup-bundle-2.4-13-x86_64.tar.gz?user=9e08e8ab2a776eaf57be835db70079a0&_auth_=1752220699_030479b07c8f9ded11e87f9c73947a3c
+[root@aap ~]#
+[root@aap ~]# history | grep -i firewall
+  177  firewall-cmd --list-ports
+  178  history | grep -i firewall
+[root@aap ~]# ^C
+[root@aap ~]#
+[root@aap ~]#
+[root@aap ~]# vi gitea_postgres_install.sh
+[root@aap ~]# chmod +x gitea_postgres_install.sh
+[root@aap ~]# ./gitea_postgres_install.sh
+ Installing PostgreSQL server...
+Updating Subscription Management repositories.
+Last metadata expiration check: 0:05:05 ago on Tue 19 Aug 2025 09:46:27 AM IST.
+Dependencies resolved.
+======================================================================================================================================================================
+ Package                                     Architecture               Version                            Repository                                            Size
+======================================================================================================================================================================
+Installing:
+ postgresql-contrib                          x86_64                     13.20-1.el9_5                      rhel-9-for-x86_64-appstream-rpms                     914 k
+ postgresql-server                           x86_64                     13.20-1.el9_5                      rhel-9-for-x86_64-appstream-rpms                     5.8 M
+Installing dependencies:
+ postgresql                                  x86_64                     13.20-1.el9_5                      rhel-9-for-x86_64-appstream-rpms                     1.6 M
+ postgresql-private-libs                     x86_64                     13.20-1.el9_5                      rhel-9-for-x86_64-appstream-rpms                     139 k
+ uuid                                        x86_64                     1.6.2-55.el9                       rhel-9-for-x86_64-appstream-rpms                      62 k
+
+Transaction Summary
+======================================================================================================================================================================
+Install  5 Packages
+
+Total download size: 8.5 M
+Installed size: 32 M
+Downloading Packages:
+(1/5): uuid-1.6.2-55.el9.x86_64.rpm                                                                                                    68 kB/s |  62 kB     00:00
+(2/5): postgresql-13.20-1.el9_5.x86_64.rpm                                                                                            1.7 MB/s | 1.6 MB     00:00
+(3/5): postgresql-contrib-13.20-1.el9_5.x86_64.rpm                                                                                    816 kB/s | 914 kB     00:01
+(4/5): postgresql-private-libs-13.20-1.el9_5.x86_64.rpm                                                                               305 kB/s | 139 kB     00:00
+(5/5): postgresql-server-13.20-1.el9_5.x86_64.rpm                                                                                     7.0 MB/s | 5.8 MB     00:00
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------
+Total                                                                                                                                 4.7 MB/s | 8.5 MB     00:01
+Running transaction check
+Transaction check succeeded.
+Running transaction test
+Transaction test succeeded.
+Running transaction
+  Preparing        :                                                                                                                                              1/1
+  Installing       : postgresql-private-libs-13.20-1.el9_5.x86_64                                                                                                 1/5
+  Installing       : postgresql-13.20-1.el9_5.x86_64                                                                                                              2/5
+  Installing       : uuid-1.6.2-55.el9.x86_64                                                                                                                     3/5
+  Installing       : postgresql-contrib-13.20-1.el9_5.x86_64                                                                                                      4/5
+  Running scriptlet: postgresql-server-13.20-1.el9_5.x86_64                                                                                                       5/5
+  Installing       : postgresql-server-13.20-1.el9_5.x86_64                                                                                                       5/5
+  Running scriptlet: postgresql-server-13.20-1.el9_5.x86_64                                                                                                       5/5
+  Verifying        : uuid-1.6.2-55.el9.x86_64                                                                                                                     1/5
+  Verifying        : postgresql-13.20-1.el9_5.x86_64                                                                                                              2/5
+  Verifying        : postgresql-contrib-13.20-1.el9_5.x86_64                                                                                                      3/5
+  Verifying        : postgresql-private-libs-13.20-1.el9_5.x86_64                                                                                                 4/5
+  Verifying        : postgresql-server-13.20-1.el9_5.x86_64                                                                                                       5/5
+Installed products updated.
+
+Installed:
+  postgresql-13.20-1.el9_5.x86_64   postgresql-contrib-13.20-1.el9_5.x86_64   postgresql-private-libs-13.20-1.el9_5.x86_64   postgresql-server-13.20-1.el9_5.x86_64
+  uuid-1.6.2-55.el9.x86_64
+
+Complete!
+ Initializing PostgreSQL database...
+ * Initializing database in '/var/lib/pgsql/data'
+ * Initialized, logs are in /var/lib/pgsql/initdb_postgresql.log
+ Enabling and starting PostgreSQL service...
+Created symlink /etc/systemd/system/multi-user.target.wants/postgresql.service → /usr/lib/systemd/system/postgresql.service.
+ Configuring PostgreSQL user and database...
+could not change directory to "/root": Permission denied
+CREATE ROLE
+CREATE DATABASE
+GRANT
+ Updating pg_hba.conf for local connections...
+ Restarting PostgreSQL to apply changes...
+ PostgreSQL setup complete.
+[root@aap ~]# cat gitea_postgres_install.sh
+#!/bin/bash
+
+# Exit on error
+set -e
+
+# Variables
+DB_NAME="gitea"
+DB_USER="gitea"
+DB_PASS="Redhat123@database"  # Replace with a secure password
+
+echo " Installing PostgreSQL server..."
+sudo dnf install -y postgresql-server postgresql-contrib
+
+echo " Initializing PostgreSQL database..."
+sudo postgresql-setup --initdb
+
+echo " Enabling and starting PostgreSQL service..."
+sudo systemctl enable --now postgresql
+
+echo " Configuring PostgreSQL user and database..."
+sudo -u postgres psql <<EOF
+CREATE USER $DB_USER WITH PASSWORD '$DB_PASS';
+CREATE DATABASE $DB_NAME OWNER $DB_USER ENCODING 'UTF8';
+GRANT ALL PRIVILEGES ON DATABASE $DB_NAME TO $DB_USER;
+EOF
+
+echo " Updating pg_hba.conf for local connections..."
+sudo sed -i "s/^host\s\+all\s\+all\s\+127.0.0.1\/32\s\+ident/host all all 127.0.0.1\/32 md5/" /var/lib/pgsql/data/pg_hba.conf
+sudo sed -i "s/^host\s\+all\s\+all\s\+::1\/128\s\+ident/host all all ::1\/128 md5/" /var/lib/pgsql/data/pg_hba.conf
+
+echo " Restarting PostgreSQL to apply changes..."
+sudo systemctl restart postgresql
+
+echo " PostgreSQL setup complete."
+
+[root@aap ~]# id gitea
+id: ‘gitea’: no such user
+[root@aap ~]#
+[root@aap ~]#
+[root@aap ~]# vi /etc/gitea/app.ini
+[root@aap ~]# cat gitea_postgres_install.sh
+#!/bin/bash
+
+# Exit on error
+set -e
+
+# Variables
+DB_NAME="gitea"
+DB_USER="gitea"
+DB_PASS="Redhat123@database"  # Replace with a secure password
+
+echo " Installing PostgreSQL server..."
+sudo dnf install -y postgresql-server postgresql-contrib
+
+echo " Initializing PostgreSQL database..."
+sudo postgresql-setup --initdb
+
+echo " Enabling and starting PostgreSQL service..."
+sudo systemctl enable --now postgresql
+
+echo " Configuring PostgreSQL user and database..."
+sudo -u postgres psql <<EOF
+CREATE USER $DB_USER WITH PASSWORD '$DB_PASS';
+CREATE DATABASE $DB_NAME OWNER $DB_USER ENCODING 'UTF8';
+GRANT ALL PRIVILEGES ON DATABASE $DB_NAME TO $DB_USER;
+EOF
+
+echo " Updating pg_hba.conf for local connections..."
+sudo sed -i "s/^host\s\+all\s\+all\s\+127.0.0.1\/32\s\+ident/host all all 127.0.0.1\/32 md5/" /var/lib/pgsql/data/pg_hba.conf
+sudo sed -i "s/^host\s\+all\s\+all\s\+::1\/128\s\+ident/host all all ::1\/128 md5/" /var/lib/pgsql/data/pg_hba.conf
+
+echo " Restarting PostgreSQL to apply changes..."
+sudo systemctl restart postgresql
+
+echo " PostgreSQL setup complete."
+
+[root@aap ~]# vi /etc/gitea/app.ini
+[root@aap ~]# sudo systemctl restart gitea
+
+[root@aap ~]#
+[root@aap ~]# sudo systemctl status gitea
+● gitea.service - Gitea
+     Loaded: loaded (/etc/systemd/system/gitea.service; enabled; preset: disabled)
+     Active: active (running) since Tue 2025-08-19 09:56:07 IST; 10s ago
+   Main PID: 35778 (gitea)
+      Tasks: 7 (limit: 38903)
+     Memory: 54.3M
+        CPU: 4.086s
+     CGroup: /system.slice/gitea.service
+             └─35778 /usr/local/bin/gitea web --config /etc/gitea/app.ini
+
+Aug 19 09:56:07 aap.cherryniks.net systemd[1]: Started Gitea.
+Aug 19 09:56:14 aap.cherryniks.net gitea[35778]: 2025/08/19 09:56:14 cmd/web.go:261:runWeb() [I] Starting Gitea on PID: 35778
+Aug 19 09:56:14 aap.cherryniks.net gitea[35778]: 2025/08/19 09:56:14 cmd/web.go:114:showWebStartupMessage() [I] Gitea version: 1.24.5 built with GNU Make 4.3, go1.24>
+Aug 19 09:56:14 aap.cherryniks.net gitea[35778]: 2025/08/19 09:56:14 cmd/web.go:115:showWebStartupMessage() [I] * RunMode: prod
+Aug 19 09:56:14 aap.cherryniks.net gitea[35778]: 2025/08/19 09:56:14 cmd/web.go:116:showWebStartupMessage() [I] * AppPath: /usr/local/bin/gitea
+Aug 19 09:56:14 aap.cherryniks.net gitea[35778]: 2025/08/19 09:56:14 cmd/web.go:117:showWebStartupMessage() [I] * WorkPath: /var/lib/gitea
+Aug 19 09:56:14 aap.cherryniks.net gitea[35778]: 2025/08/19 09:56:14 cmd/web.go:118:showWebStartupMessage() [I] * CustomPath: /var/lib/gitea/custom
+Aug 19 09:56:14 aap.cherryniks.net gitea[35778]: 2025/08/19 09:56:14 cmd/web.go:119:showWebStartupMessage() [I] * ConfigFile: /etc/gitea/app.ini
+Aug 19 09:56:14 aap.cherryniks.net gitea[35778]: 2025/08/19 09:56:14 cmd/web.go:120:showWebStartupMessage() [I] Prepare to run install page
+[root@aap ~]# psql -h 127.0.0.1 -U gitea -d gitea -W
+Password:
+psql (13.20)
+Type "help" for help.
+
+gitea=> exit
+[root@aap ~]#
+[root@aap ~]#
+[root@aap ~]# ls -ld /etc/gitea/app.ini
+aap_key.pem                .bash_history              .cache/                    inventory                  .tcshrc                    .xauthyZWjkz
+aap_key.pub                .bash_logout               .config/                   .lesshst                   .viminfo
+anaconda-ks.cfg            .bash_profile              .cshrc                     .psql_history              .wget-hsts
+.ansible/                  .bashrc                    gitea_postgres_install.sh  .ssh/                      .xauthV8ti8Z
+[root@aap ~]# ls -ld /etc/gitea/app.ini
+aap_key.pem                .bash_history              .cache/                    inventory                  .tcshrc                    .xauthyZWjkz
+aap_key.pub                .bash_logout               .config/                   .lesshst                   .viminfo
+anaconda-ks.cfg            .bash_profile              .cshrc                     .psql_history              .wget-hsts
+.ansible/                  .bashrc                    gitea_postgres_install.sh  .ssh/                      .xauthV8ti8Z
+[root@aap ~]# ls -ld /etc/gitea/app.ini
+-rw-r--r--. 1 root root 140 Aug 19 09:55 /etc/gitea/app.ini
+[root@aap ~]#
+[root@aap ~]# chmod 777 /etc/gitea/app.ini
+[root@aap ~]# id git
+uid=980(git) gid=979(git) groups=979(git)
+[root@aap ~]# usermod -aG root git
+[root@aap ~]# id git
+uid=980(git) gid=979(git) groups=979(git),0(root)
+[root@aap ~]# ss -lntp
+State          Recv-Q          Send-Q                   Local Address:Port                   Peer Address:Port         Process
+LISTEN         0               4096                         127.0.0.1:631                         0.0.0.0:*             users:(("cupsd",pid=1068,fd=7))
+LISTEN         0               128                            0.0.0.0:22                          0.0.0.0:*             users:(("sshd",pid=1073,fd=3))
+LISTEN         0               244                          127.0.0.1:5432                        0.0.0.0:*             users:(("postmaster",pid=35628,fd=7))
+LISTEN         0               4096                             [::1]:631                            [::]:*             users:(("cupsd",pid=1068,fd=6))
+LISTEN         0               244                              [::1]:5432                           [::]:*             users:(("postmaster",pid=35628,fd=6))
+LISTEN         0               128                               [::]:22                             [::]:*             users:(("sshd",pid=1073,fd=4))
+[root@aap ~]# ss -lntp
+State          Recv-Q          Send-Q                   Local Address:Port                   Peer Address:Port         Process
+LISTEN         0               4096                         127.0.0.1:631                         0.0.0.0:*             users:(("cupsd",pid=1068,fd=7))
+LISTEN         0               128                            0.0.0.0:22                          0.0.0.0:*             users:(("sshd",pid=1073,fd=3))
+LISTEN         0               244                          127.0.0.1:5432                        0.0.0.0:*             users:(("postmaster",pid=35628,fd=7))
+LISTEN         0               4096                             [::1]:631                            [::]:*             users:(("cupsd",pid=1068,fd=6))
+LISTEN         0               244                              [::1]:5432                           [::]:*             users:(("postmaster",pid=35628,fd=6))
+LISTEN         0               128                               [::]:22                             [::]:*             users:(("sshd",pid=1073,fd=4))
+[root@aap ~]# firewall-cmd --list-ports
+5432/tcp 8080/tcp 8081/tcp 8082/tcp 8443/tcp 8444/tcp 8445/tcp
+[root@aap ~]# sudo firewall-cmd --add-port=3000/tcp --permanent
+cmd --reload
+success
+[root@aap ~]# sudo firewall-cmd --reload
+success
+[root@aap ~]# firewall-cmd --list-ports
+3000/tcp 5432/tcp 8080/tcp 8081/tcp 8082/tcp 8443/tcp 8444/tcp 8445/tcp
+[root@aap ~]#
+[root@aap ~]# ss -lntp
+State          Recv-Q          Send-Q                   Local Address:Port                   Peer Address:Port         Process
+LISTEN         0               4096                         127.0.0.1:631                         0.0.0.0:*             users:(("cupsd",pid=1068,fd=7))
+LISTEN         0               128                            0.0.0.0:22                          0.0.0.0:*             users:(("sshd",pid=1073,fd=3))
+LISTEN         0               244                          127.0.0.1:5432                        0.0.0.0:*             users:(("postmaster",pid=35628,fd=7))
+LISTEN         0               4096                                 *:3000                              *:*             users:(("gitea",pid=35778,fd=18))
+LISTEN         0               4096                             [::1]:631                            [::]:*             users:(("cupsd",pid=1068,fd=6))
+LISTEN         0               244                              [::1]:5432                           [::]:*             users:(("postmaster",pid=35628,fd=6))
+LISTEN         0               128                               [::]:22                             [::]:*             users:(("sshd",pid=1073,fd=4))
+[root@aap ~]# sudo -u git gitea admin user change-password --username admin --password NewSecurePassword
+sudo: gitea: command not found
+[root@aap ~]# sudo -u git gitea admin user change --username gitea --admin true
+sudo: gitea: command not found
+[root@aap ~]# sudo -u git /usr/local/bin/gitea admin user change --username gitea --admin true
+NAME:
+   gitea admin user - Modify users
+
+USAGE:
+   gitea admin user [command options]
+
+COMMANDS:
+   create                 Create a new user in database
+   list                   List users
+   change-password        Change a user's password
+   delete                 Delete specific user by id, name or email
+   generate-access-token  Generate an access token for a specific user
+   must-change-password   Set the must change password flag for the provided users or all users
+   help, h                Shows a list of commands or help for one command
+
+OPTIONS:
+   --help, -h                     show help
+   --custom-path value, -C value  Set custom path (defaults to '{WorkPath}/custom')
+   --config value, -c value       Set custom config file (defaults to '{WorkPath}/custom/conf/app.ini')
+   --work-path value, -w value    Set Gitea's working path (defaults to the Gitea's binary directory)
+
+DEFAULT CONFIGURATION:
+   AppPath:    /usr/local/bin/gitea
+   WorkPath:   /usr/local/bin
+   CustomPath: /usr/local/bin/custom
+   ConfigFile: /usr/local/bin/custom/conf/app.ini
+
+[root@aap ~]# sqlite3 /var/lib/gitea/data/gitea.db
+bash: sqlite3: command not found...
+^C
+[root@aap ~]# sudo -u git /usr/local/bin/gitea admin user change-password --username gitea --password NewSecurePassword
+2025/08/19 10:23:04 modules/setting/setting.go:99:MustInstalled() [F] Unable to load config file for a installed Gitea instance, you should either use "--config" to set your config file (app.ini), or run "gitea web" command to install Gitea.
+[root@aap ~]# sudo -u git /usr/local/bin/gitea admin user change-password \
+--username gitea \
+  --password NewSecurePassword \
+ >   --username gitea \
+>   --password NewSecurePassword \
+>   --config /etc/gitea/app.ini
+gitea's password has been successfully updated!
+[root@aap ~]#
+
+
+[root@aap ~]# cat /etc/gitea/app.ini
+APP_NAME = Gitea: Git with a cup of tea
+RUN_USER = git
+WORK_PATH = /var/lib/gitea
+RUN_MODE = prod
+
+[database]
+DB_TYPE = postgres
+HOST = 127.0.0.1:5432
+NAME = gitea
+USER = gitea
+PASSWD = Redhat123@database
+SSL_MODE = disable
+SCHEMA =
+PATH = /var/lib/gitea/data/gitea.db
+LOG_SQL = false
+
+[repository]
+ROOT = /var/lib/gitea/data/gitea-repositories
+
+[server]
+SSH_DOMAIN = 192.168.29.132
+DOMAIN = 192.168.29.132
+HTTP_PORT = 3000
+ROOT_URL = http://192.168.29.132:3000/
+APP_DATA_PATH = /var/lib/gitea/data
+DISABLE_SSH = false
+SSH_PORT = 22
+LFS_START_SERVER = true
+LFS_JWT_SECRET = Cm0-ndd1BtIZjqqlZ7eV7rYjW0bgRlO7xGB5oPNZKPg
+OFFLINE_MODE = true
+
+[lfs]
+PATH = /var/lib/gitea/data/lfs
+
+[mailer]
+ENABLED = false
+
+[service]
+REGISTER_EMAIL_CONFIRM = false
+ENABLE_NOTIFY_MAIL = false
+DISABLE_REGISTRATION = false
+ALLOW_ONLY_EXTERNAL_REGISTRATION = false
+ENABLE_CAPTCHA = false
+REQUIRE_SIGNIN_VIEW = false
+DEFAULT_KEEP_EMAIL_PRIVATE = false
+DEFAULT_ALLOW_CREATE_ORGANIZATION = true
+DEFAULT_ENABLE_TIMETRACKING = true
+NO_REPLY_ADDRESS = noreply.localhost
+
+[openid]
+ENABLE_OPENID_SIGNIN = true
+ENABLE_OPENID_SIGNUP = true
+
+[cron.update_checker]
+ENABLED = false
+
+[session]
+PROVIDER = file
+
+[log]
+MODE = console
+LEVEL = info
+ROOT_PATH = /var/lib/gitea/log
+
+[repository.pull-request]
+DEFAULT_MERGE_STYLE = merge
+
+[repository.signing]
+DEFAULT_TRUST_MODEL = committer
+
+[security]
+INSTALL_LOCK = true
+INTERNAL_TOKEN = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJuYmYiOjE3NTU1Nzc5MDl9.0kP67lkBRlf9WaiEUSpohAIlAMYef1kzPzmiPykW6yg
+PASSWORD_HASH_ALGO = pbkdf2
+
+[oauth2]
+JWT_SECRET = TDmIvmD6bVP0gpD47XZbHUFn0OCVClnKpRoqk_jWsg4
+[root@aap ~]#
+
